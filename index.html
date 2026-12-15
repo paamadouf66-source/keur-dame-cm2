@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#174b35"><title>École Keur Dame – Notes CM2</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--green:#174b35;--gold:#e6b84a;--bg:#f4f6f4;--line:#d8e0da}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px system-ui,Arial;color:#17251d}
+header{background:var(--green);color:white;padding:18px 16px}header h1{margin:0;font-size:21px}header p{margin:5px 0 0;color:#e9f1eb}
+main{max-width:1100px;margin:auto;padding:14px}.tabs{display:flex;gap:7px;overflow:auto;margin:4px 0 14px}
+button,.btn{border:0;border-radius:9px;padding:10px 13px;background:var(--green);color:white;font-weight:600;cursor:pointer}
+.tabs button{white-space:nowrap;background:#dce7df;color:#183b2a}.tabs button.active{background:var(--green);color:white}
+.panel{background:white;border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:13px}
+h2{font-size:18px;margin:0 0 12px;color:var(--green)}h3{font-size:15px;margin:15px 0 8px}
+label{display:block;font-size:13px;font-weight:650;margin:8px 0 4px}
+input,select{width:100%;padding:10px;border:1px solid #bdc9c0;border-radius:8px;background:white;font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.secondary{background:#e6eee8;color:#183b2a}.danger{background:#a33131}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:650px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left}th{background:#edf3ee;color:#183b2a}
+.tablewrap{overflow:auto}.muted{color:#65736a;font-size:13px}.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.stat{background:#edf3ee;border-radius:10px;padding:12px}.stat b{display:block;font-size:22px;color:var(--green)}
+.hidden{display:none!important}.student-row{border:1px solid var(--line);padding:12px;border-radius:10px;margin:8px 0}
+footer{text-align:center;color:#68756c;font-size:12px;padding:20px}
+@media print{header,.tabs,.noprint,footer{display:none!important}body{background:white}main{padding:0}.panel{border:0}}
+</style></head>
+<body>
+<header><h1>École Keur Dame</h1><p>Gestion des notes – CM2 · Année scolaire 2026–2027</p></header>
+<main>
+<div class="tabs noprint">
+<button class="active" data-tab="eleves">Élèves</button><button data-tab="notes">Saisie des notes</button><button data-tab="classement">Classement</button><button data-tab="stats">Statistiques</button><button data-tab="bulletin">Bulletin PDF</button><button data-tab="sauvegarde">Sauvegarde</button>
+</div>
+<section id="eleves" class="tab">
+<div class="panel"><h2>Ajouter un élève</h2><div class="grid">
+<div><label>Prénom</label><input id="prenom" placeholder="Prénom"></div>
+<div><label>Nom</label><input id="nom" placeholder="Nom"></div>
+<div><label>Sexe</label><select id="sexe"><option value="F">Fille</option><option value="G">Garçon</option></select></div>
+</div><div class="actions"><button onclick="addStudent()">Ajouter l’élève</button></div></div>
+<div class="panel"><h2>Liste des élèves (<span id="count">0</span>)</h2><div id="studentList"></div></div>
+</section>
+<section id="notes" class="tab hidden">
+<div class="panel"><h2>Saisie des notes</h2><label>Choisir un élève</label><select id="studentSelect" onchange="renderMarks()"></select><div id="marksForm"></div><div class="actions"><button onclick="saveMarks()">Enregistrer les notes</button></div><p class="muted">Laisser une case vide si la note n’est pas encore disponible. Les notes sont limitées au barème.</p></div>
+</section>
+<section id="classement" class="tab hidden"><div class="panel"><h2>Classement général</h2><div id="ranking" class="tablewrap"></div></div></section>
+<section id="stats" class="tab hidden"><div class="panel"><h2>Statistiques de la classe</h2><div id="statistics"></div></div></section>
+<section id="bulletin" class="tab hidden"><div class="panel"><h2>Bulletin individuel</h2><label>Choisir un élève</label><select id="reportSelect"></select><div class="actions noprint"><button onclick="renderReport()">Afficher le bulletin</button><button class="secondary" onclick="window.print()">Imprimer / Enregistrer en PDF</button></div><div id="report"></div></div></section>
+<section id="sauvegarde" class="tab hidden"><div class="panel"><h2>Sauvegarder les données</h2><p>Les données restent sur cet appareil. Faites régulièrement une copie de sauvegarde.</p><div class="actions"><button onclick="exportData()">Exporter la sauvegarde</button><label class="btn secondary">Importer une sauvegarde<input id="importFile" type="file" accept="application/json" hidden onchange="importData(event)"></label><button class="danger" onclick="resetAll()">Tout effacer</button></div></div></section>
+</main><footer>Application locale – École Keur Dame</footer>
+<script>
+const subjects=[
+{name:"Langue et communication",parts:[["Ressources",40],["Compétences",60]]},
+{name:"Mathématiques",parts:[["Ressources",40],["Compétences",60]]},
+{name:"Découverte du monde",parts:[["Ressources",24],["Compétences",16]]},
+{name:"Éducation au développement durable",parts:[["Ressources",24],["Compétences",16]]},
+{name:"Dessin",parts:[["Note",10]]},{name:"Arabe",parts:[["Note",10]]},{name:"Récitation / Chant",parts:[["Note",10]]}
+];
+const maxTotal=subjects.reduce((s,x)=>s+x.parts.reduce((a,p)=>a+p[1],0),0);
+let students=JSON.parse(localStorage.getItem("keurDameStudents")||"[]");
+function persist(){localStorage.setItem("keurDameStudents",JSON.stringify(students));refresh()}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function addStudent(){let p=document.getElementById("prenom").value.trim(),n=document.getElementById("nom").value.trim();if(!p||!n){alert("Renseignez le prénom et le nom.");return}students.push({id:Date.now()+Math.random(),prenom:p,nom:n,sexe:document.getElementById("sexe").value,marks:{}});document.getElementById("prenom").value="";document.getElementById("nom").value="";persist()}
+function removeStudent(id){if(confirm("Supprimer cet élève et ses notes ?")){students=students.filter(s=>s.id!==id);persist()}}
+function total(s){let sum=0,complete=true;subjects.forEach((sub,i)=>sub.parts.forEach((part,j)=>{let v=s.marks[`${i}-${j}`];if(v===undefined||v===null||v==="")complete=false;else sum+=Number(v)}));return {sum,complete,avg:sum/maxTotal*10}}
+function appreciation(a){return a>=9?"Excellent":a>=8?"Très bien":a>=7?"Bien":a>=6?"Assez bien":a>=5?"Passable":"Insuffisant"}
+function passed(s){return total(s).complete&&total(s).avg>=5&&subjects.every((sub,i)=>{let got=0,max=0;sub.parts.forEach((p,j)=>{let v=s.marks[`${i}-${j}`];if(v!==undefined&&v!=="")got+=Number(v);max+=p[1]});return got>=max/2})}
+function refresh(){
+ document.getElementById("count").textContent=students.length;
+ document.getElementById("studentList").innerHTML=students.length?students.map(s=>`<div class="student-row"><b>${esc(s.prenom)} ${esc(s.nom)}</b> · ${s.sexe==="F"?"Fille":"Garçon"} <button class="danger" style="float:right;padding:6px 9px" onclick="removeStudent(${s.id})">Supprimer</button></div>`).join(""):"<p class='muted'>Aucun élève enregistré.</p>";
+ ["studentSelect","reportSelect"].forEach(id=>{let el=document.getElementById(id),old=el.value;el.innerHTML='<option value="">-- Choisir --</option>'+students.map(s=>`<option value="${s.id}">${esc(s.prenom)} ${esc(s.nom)}</option>`).join("");if(students.some(s=>String(s.id)===old))el.value=old});
+ renderMarks();renderRanking();renderStats();
+}
+function renderMarks(){let id=document.getElementById("studentSelect").value,s=students.find(x=>String(x.id)===id),box=document.getElementById("marksForm");if(!s){box.innerHTML="";return}box.innerHTML=subjects.map((sub,i)=>`<h3>${esc(sub.name)}</h3><div class="grid">${sub.parts.map((p,j)=>`<div><label>${p[0]} / ${p[1]}</label><input type="number" min="0" max="${p[1]}" step="0.25" id="mark-${i}-${j}" value="${s.marks[`${i}-${j}`]??""}" placeholder="0 à ${p[1]}"></div>`).join("")}</div>`).join("")}
+function saveMarks(){let id=document.getElementById("studentSelect").value,s=students.find(x=>String(x.id)===id);if(!s){alert("Choisissez un élève.");return}subjects.forEach((sub,i)=>sub.parts.forEach((p,j)=>{let el=document.getElementById(`mark-${i}-${j}`),v=el.value;if(v===""){delete s.marks[`${i}-${j}`]}else if(Number(v)>=0&&Number(v)<=p[1])s.marks[`${i}-${j}`]=Number(v);else alert(`La note ${sub.name} doit être entre 0 et ${p[1]}.`)}));persist();alert("Notes enregistrées.")}
+function ranked(){return students.map(s=>({...s,...total(s)})).filter(s=>s.complete).sort((a,b)=>b.avg-a.avg||a.nom.localeCompare(b.nom))}
+function renderRanking(){let arr=ranked();document.getElementById("ranking").innerHTML=arr.length?`<table><tr><th>Rang</th><th>Élève</th><th>Points</th><th>Moyenne /10</th><th>Appréciation</th></tr>${arr.map((s,i)=>`<tr><td>${i&&s.avg===arr[i-1].avg?i: i+1}</td><td>${esc(s.prenom)} ${esc(s.nom)}</td><td>${s.sum}/${maxTotal}</td><td>${s.avg.toFixed(2)}</td><td>${appreciation(s.avg)}</td></tr>`).join("")}</table>`:"<p class='muted'>Le classement apparaîtra lorsque les notes de tous les élèves seront complètes.</p>"}
+function renderStats(){let done=students.filter(s=>total(s).complete),ok=done.filter(passed),girls=done.filter(s=>s.sexe==="F"),boys=done.filter(s=>s.sexe==="G");let pct=(a,b)=>b?(a/b*100).toFixed(1)+"%":"—";let html=`<div class="statgrid"><div class="stat"><b>${students.length}</b>Élèves inscrits</div><div class="stat"><b>${done.length}</b>Évaluations complètes</div><div class="stat"><b>${ok.length}</b>Admis (${pct(ok.length,done.length)})</div><div class="stat"><b>${done.length-ok.length}</b>Non admis (${pct(done.length-ok.length,done.length)})</div></div><h3>Résultats par sexe</h3><table><tr><th>Groupe</th><th>Effectif évalué</th><th>Admis</th><th>Taux de réussite</th></tr><tr><td>Filles</td><td>${girls.length}</td><td>${girls.filter(passed).length}</td><td>${pct(girls.filter(passed).length,girls.length)}</td></tr><tr><td>Garçons</td><td>${boys.length}</td><td>${boys.filter(passed).length}</td><td>${pct(boys.filter(passed).length,boys.length)}</td></tr></table><h3>Réussite par matière</h3><table><tr><th>Matière</th><th>Élèves évalués</th><th>Réussite</th></tr>`;subjects.forEach((sub,i)=>{let eligible=students.filter(s=>sub.parts.every((p,j)=>s.marks[`${i}-${j}`]!==undefined)),good=eligible.filter(s=>{let got=0,max=0;sub.parts.forEach((p,j)=>{got+=Number(s.marks[`${i}-${j}`]);max+=p[1]});return got>=max/2});html+=`<tr><td>${esc(sub.name)}</td><td>${eligible.length}</td><td>${good.length} (${pct(good.length,eligible.length)})</td></tr>`});document.getElementById("statistics").innerHTML=html+"</table><p class='muted'>Les statistiques générales ne comptent que les élèves dont toutes les notes sont saisies. La réussite par matière est calculée sur les notes complètes de cette matière.</p>"}
+function renderReport(){let s=students.find(x=>String(x.id)===document.getElementById("reportSelect").value),box=document.getElementById("report");if(!s){box.innerHTML="<p>Choisissez un élève.</p>";return}let t=total(s);box.innerHTML=`<div style="text-align:center"><h2>ÉCOLE KEUR DAME</h2><h3>BULLETIN DE NOTES – CM2</h3><p>Année scolaire 2026–2027</p></div><p><b>Élève :</b> ${esc(s.prenom)} ${esc(s.nom)} &nbsp; <b>Sexe :</b> ${s.sexe==="F"?"Fille":"Garçon"}</p><table><tr><th>Matière</th><th>Détail des notes</th><th>Total</th></tr>${subjects.map((sub,i)=>{let got=0,max=0,parts=[];sub.parts.forEach((p,j)=>{let v=s.marks[`${i}-${j}`];if(v!==undefined){got+=Number(v);parts.push(`${p[0]}: ${v}/${p[1]}`)}else parts.push(`${p[0]}: —`);max+=p[1]});return `<tr><td>${esc(sub.name)}</td><td>${parts.join(" · ")}</td><td>${got}/${max}</td></tr>`}).join("")}</table><h3>Total : ${t.sum}/${maxTotal}</h3><h3>Moyenne : ${t.complete?t.avg.toFixed(2)+"/10":"Incomplète"}</h3><p><b>Appréciation :</b> ${t.complete?appreciation(t.avg):"Notes à compléter"}</p><p><b>Décision :</b> ${t.complete?(passed(s)?"Admis(e)":"Non admis(e)"):"En attente"}</p><br><div style="display:flex;justify-content:space-between"><span>Le maître</span><span>Le directeur</span></div><p style="margin-top:45px">Maître Pape Amadou Fall</p>`}
+function exportData(){let blob=new Blob([JSON.stringify({school:"École Keur Dame",year:"2026-2027",students},null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sauvegarde-keur-dame.json";a.click();URL.revokeObjectURL(a.href)}
+function importData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!Array.isArray(d.students))throw Error();students=d.students;persist();alert("Sauvegarde importée.")}catch{alert("Fichier de sauvegarde invalide.")}};r.readAsText(f)}
+function resetAll(){if(confirm("Effacer tous les élèves et toutes les notes ? Cette action est irréversible.")){students=[];persist()}}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.add("hidden"));document.getElementById(b.dataset.tab).classList.remove("hidden");document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.tab==="bulletin")renderReport()}));
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js"));
+refresh();
+</script></body></html>
